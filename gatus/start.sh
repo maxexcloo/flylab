@@ -8,9 +8,11 @@ printf '%s' "${TAILSCALE_OAUTH_CLIENT_SECRET}?ephemeral=true&preauthorized=true"
 unset TAILSCALE_OAUTH_CLIENT_SECRET
 # Keep the service hostname for TLS while reaching its device over the tailnet.
 while read -r machine hostname; do
-  if address=$(tailscale ip -4 "$machine"); then
-    printf '%s %s\n' "$address" "$hostname"
-  fi
+  address=$(tailscale ip -4 "$machine") || {
+    printf 'Cannot resolve tailnet peer %s for %s\n' "$machine" "$hostname" >&2
+    exit 1
+  }
+  printf '%s %s\n' "$address" "$hostname"
 done < /app/tailnet-hosts >> /etc/hosts
 gatus &
 gatus_pid=$!
