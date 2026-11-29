@@ -7,10 +7,12 @@ External monitoring for my homelab at [status.excloo.com](https://status.excloo.
 Services opt in to monitoring in their source repositories:
 
 - Kubelab routes opt in with `monitoring.excloo.dev/enabled: "true"`. Routes
-  keep their card with `monitoring.excloo.dev/alerts: "false"`.
+  keep their card with `monitoring.excloo.dev/alerts: "false"`. Set
+  `monitoring.excloo.dev/name` to give a route a distinct monitoring name.
 - Homelab machine services are all listed. `services.<name>.monitoring: true`
   enables their alerts. Typed machines get ICMP checks, and `monitoring: false`
-  on a machine keeps its checks but disables their alerts.
+  on a machine keeps its checks but disables their alerts. Set
+  `services.<name>.monitoring_name` to override the service name in Gatus.
 - Homelab `data/providers.yaml` entries get provider probes unless they set
   `monitoring: false`; Gatus itself is listed with the services. Entries
   declaring `dns` also get DNS probes.
