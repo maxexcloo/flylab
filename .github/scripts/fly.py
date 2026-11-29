@@ -53,27 +53,6 @@ def reconcile_secrets(app, deployment_path):
     )
 
 
-def reconcile_volumes(app, config):
-    # Deploy only creates volumes for new machines, so create one for each mount first.
-    current = {volume["name"] for volume in fly_json(["volumes", "list"], app)}
-    for mount in config["mounts"]:
-        if mount["source"] not in current:
-            subprocess.run(
-                [
-                    "flyctl",
-                    "volumes",
-                    "create",
-                    mount["source"],
-                    "--app",
-                    app,
-                    "--region",
-                    config["primary_region"],
-                    "--yes",
-                ],
-                check=True,
-            )
-
-
 def rendered_digest(deployment_path):
     digest = hashlib.sha256()
     for path in sorted(deployment_path.rglob("*")):
@@ -85,8 +64,7 @@ def rendered_digest(deployment_path):
 
 def main():
     deployment_path = Path(os.environ["FLYLAB_RENDER_DIRECTORY"])
-    config = tomllib.loads((deployment_path / "fly.toml").read_text())
-    app = config["app"]
+    app = tomllib.loads((deployment_path / "fly.toml").read_text())["app"]
 
     apps = json.loads(
         subprocess.check_output(["flyctl", "apps", "list", "--json"], text=True)
@@ -109,7 +87,6 @@ def main():
             return
 
     reconcile_secrets(app, deployment_path)
-    reconcile_volumes(app, config)
     # Deploy waits for native health checks; --ha=false keeps a new app to one machine.
     subprocess.run(
         [
