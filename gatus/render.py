@@ -4,11 +4,9 @@
 import hashlib
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
-from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -23,22 +21,11 @@ CLOUDFLARE_ACCESS_HEADERS = {
 
 
 def endpoints(inventory):
-    if not any(entry["type"] == "route" for entry in inventory):
-        raise ValueError("Expected a non-empty route inventory")
     by_url = {}
     for entry in inventory:
         url = entry["monitor"]
         group = entry["group"]
         name = entry["name"]
-        if entry["type"] == "route":
-            location = entry["cluster"]
-            if placement := re.search(rf" \(({re.escape(location)}-[^\s()]+)\)", name):
-                location = placement[1]
-                name = name[: placement.start()] + name[placement.end() :]
-        else:
-            location = entry["location"]
-            if entry["type"] == "machine":
-                name = name.removesuffix(f" ({entry['host_name']})")
         status = entry.get("expected_status", "any(200, 401)")
         conditions = ["[RESPONSE_TIME] < 10000", f"[STATUS] == {status}"]
         if body_pattern := entry.get("expected_body"):
@@ -50,17 +37,13 @@ def endpoints(inventory):
             "alerts": [] if entry.get("alerts") == "false" else [{"type": "email"}],
             "conditions": conditions,
         }
-        if url in by_url and by_url[url] != (probe, location):
+        if url in by_url and by_url[url] != probe:
             raise ValueError(f"Conflicting monitoring URL: {url}")
-        by_url[url] = (probe, location)
+        by_url[url] = probe
 
-    counts = Counter((probe["group"], probe["name"]) for probe, _ in by_url.values())
     probes = {}
-    for probe, location in by_url.values():
-        group, name = probe["group"], probe["name"]
-        if counts[group, name] > 1:
-            probe["name"] = f"{name} ({location})"
-        identity = (group, probe["name"])
+    for probe in by_url.values():
+        identity = (probe["group"], probe["name"])
         if identity in probes:
             raise ValueError(f"Conflicting endpoint: {identity}")
         probes[identity] = probe
@@ -108,11 +91,8 @@ def machine_service_inventory(machines, services):
                 else "false"
             ),
             "group": service.get("group") or "Infrastructure",
-            "host_name": machines[service["machine"]]["name"],
-            "location": machines[service["machine"]]["location"],
             "monitor": service["url"],
-            "name": service["name"],
-            "type": "machine",
+            "name": service.get("monitoring_name", service["name"]),
         }
         for service in services.values()
     ]
@@ -186,6 +166,8 @@ def render(kubelab, homelab, output):
             text=True,
         )
     )
+    if not inventory:
+        raise ValueError("Expected a non-empty route inventory")
     headers, secrets = monitoring_credentials(inventory)
     homelab_inventory = json.loads((homelab / "inventory.json").read_text())
     machines = homelab_inventory["machines"]
@@ -206,10 +188,8 @@ def render(kubelab, homelab, output):
         {
             "alerts": "true" if gatus["monitoring"] else "false",
             "group": gatus["group"],
-            "location": "fly",
             "monitor": gatus["url"],
             "name": gatus["name"],
-            "type": "fly",
         }
     )
     probes = endpoints(inventory)
