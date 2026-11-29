@@ -8,7 +8,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import tomllib
 from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
@@ -277,28 +276,13 @@ def source_repository(name):
 
 
 def write_fnox_secrets(path, secrets):
-    """Append monitoring header secrets, and providers for their vaults, to fnox.toml."""
-    providers = {
-        provider["vault"]: name
-        for name, provider in tomllib.loads(path.read_text())["providers"].items()
-    }
-    lines = []
-    for name, reference in sorted(secrets.items()):
-        vault, item, field = reference.removeprefix("op://").split("/")
-        if vault not in providers:
-            providers[vault] = re.sub(r"[^a-z0-9]+", "-", vault.lower()).strip("-")
-            lines += [
-                f"\n[providers.{providers[vault]}]",
-                'type = "1password"',
-                f"vault = {json.dumps(vault)}",
-            ]
-        lines += [
-            f"\n[secrets.{name}]",
-            f"provider = {json.dumps(providers[vault])}",
-            f"value = {json.dumps(f'{item}/{field}')}",
-        ]
     with path.open("a") as file:
-        file.write("".join(f"{line}\n" for line in lines))
+        for name, reference in sorted(secrets.items()):
+            file.write(
+                f"\n[secrets.{name}]\n"
+                'provider = "flylab"\n'
+                f"value = {json.dumps(reference)}\n"
+            )
 
 
 def main():

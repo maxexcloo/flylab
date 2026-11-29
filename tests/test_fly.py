@@ -74,7 +74,6 @@ class DeploymentTests(unittest.TestCase):
                     ),
                     patch.object(fly, "fly_json", return_value=machines),
                     patch.object(fly, "reconcile_secrets"),
-                    patch.object(fly, "reconcile_volumes"),
                     patch.object(fly.subprocess, "run") as run,
                     contextlib.redirect_stdout(io.StringIO()),
                 ):
