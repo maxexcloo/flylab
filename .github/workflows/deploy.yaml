@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     concurrency:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-      group: deploy-${{ github.ref }}
+      group: gatus-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
     env:
       FLYLAB_RENDER_DIRECTORY: /tmp/flylab-render
     steps:
