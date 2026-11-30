@@ -19,7 +19,6 @@ def reconcile_secrets(app, deployment_path):
         raise RuntimeError("Resolve 1Password references only in GitHub Actions")
     config_path = deployment_path / "fnox.toml"
     desired = sorted(tomllib.loads(config_path.read_text())["secrets"])
-    # fnox also loads the user's global configuration, so keep only the declared names.
     values = json.loads(
         subprocess.check_output(
             [
@@ -27,9 +26,9 @@ def reconcile_secrets(app, deployment_path):
                 "--config",
                 str(config_path),
                 "export",
-                "--all",
                 "--format",
                 "json",
+                *desired,
             ],
             text=True,
         )
