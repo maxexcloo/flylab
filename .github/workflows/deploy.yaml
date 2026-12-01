@@ -39,6 +39,7 @@ jobs:
         uses: maxexcloo/dotfiles/.github/actions/mise@main
         with:
           project-tools: true
+          # Renovate requires Node 24.
           tools: 1password-cli actionlint fnox jq node@24 npm:renovate oxfmt python ruff shellcheck uv yq
       - name: Run Checks
         run: mise run check
