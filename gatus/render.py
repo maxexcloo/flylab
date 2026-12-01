@@ -176,7 +176,7 @@ def render(kubelab, homelab, output):
         {
             (machines[service["machine"]]["location"], service["hostname"])
             for service in services.values()
-            if service.get("dns_tailscale", False)
+            if service.get("dns_tailscale")
         }
     )
     (output / "app/tailnet-hosts").write_text(
