@@ -70,9 +70,12 @@ class DeploymentTests(unittest.TestCase):
                     patch.object(
                         fly.subprocess,
                         "check_output",
-                        return_value=json.dumps([{"Name": "excloo-gatus"}]),
+                        side_effect=lambda command, machines=machines, **_: json.dumps(
+                            machines
+                            if command[1] == "machines"
+                            else [{"Name": "excloo-gatus"}]
+                        ),
                     ),
-                    patch.object(fly, "fly_json", return_value=machines),
                     patch.object(fly, "reconcile_secrets"),
                     patch.object(fly.subprocess, "run") as run,
                     contextlib.redirect_stdout(io.StringIO()),
