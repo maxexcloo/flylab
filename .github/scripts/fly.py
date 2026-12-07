@@ -2,16 +2,22 @@ import hashlib
 import json
 import os
 import subprocess
+import time
 import tomllib
 from pathlib import Path
 
 
-def fly_json(arguments, app):
-    result = subprocess.check_output(
-        ["flyctl", *arguments, "--app", app, "--json"],
-        text=True,
-    )
-    return json.loads(result)
+def fly_json(*arguments):
+    # Fly's API drops the odd read; retrying them is safe.
+    for attempt in range(3):
+        try:
+            return json.loads(
+                subprocess.check_output(["flyctl", *arguments, "--json"], text=True)
+            )
+        except subprocess.CalledProcessError:
+            if attempt == 2:
+                raise
+            time.sleep(10)
 
 
 def reconcile_secrets(app, deployment_path):
@@ -41,7 +47,7 @@ def reconcile_secrets(app, deployment_path):
         if value != value.strip() or len(value.encode()) > 64 * 1024:
             raise ValueError(f"Secret {name} does not fit Fly's stdin limits")
 
-    current = {secret["name"] for secret in fly_json(["secrets", "list"], app)}
+    current = {secret["name"] for secret in fly_json("secrets", "list", "--app", app)}
     for name in desired:
         subprocess.run(
             ["flyctl", "secrets", "set", f"{name}=-", "--app", app, "--stage"],
@@ -70,15 +76,12 @@ def main():
     deployment_path = Path(os.environ["FLYLAB_RENDER_DIRECTORY"])
     app = tomllib.loads((deployment_path / "fly.toml").read_text())["app"]
 
-    apps = json.loads(
-        subprocess.check_output(["flyctl", "apps", "list", "--json"], text=True)
-    )
-    if not any(candidate["Name"] == app for candidate in apps):
+    if not any(candidate["Name"] == app for candidate in fly_json("apps", "list")):
         subprocess.run(["flyctl", "apps", "create", app], check=True)
 
     digest = rendered_digest(deployment_path)
     if os.environ["FLYLAB_SKIP_UNCHANGED"] == "true":
-        machines = fly_json(["machines", "list"], app)
+        machines = fly_json("machines", "list", "--app", app)
         # Fly stores the digest before deployment health checks have passed.
         if machines and all(
             machine["state"] == "started"
