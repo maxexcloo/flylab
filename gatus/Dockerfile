@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM docker.io/twinproduction/gatus:v5.38.0 AS gatus
-FROM docker.io/tailscale/tailscale:v1.106.4 AS tailscale
+FROM docker.io/tailscale/tailscale:v1.106.5 AS tailscale
 
 FROM alpine:3.25.0
 RUN apk add --no-cache ca-certificates iptables ip6tables \
