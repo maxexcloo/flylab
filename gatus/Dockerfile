@@ -3,8 +3,7 @@ FROM docker.io/twinproduction/gatus:v5.38.0 AS gatus
 FROM docker.io/tailscale/tailscale:v1.106.6 AS tailscale
 
 FROM alpine:3.25.1
-RUN apk add --no-cache ca-certificates iptables ip6tables \
-    && mkdir -p /var/cache/tailscale /var/lib/tailscale /var/run/tailscale
+RUN apk add --no-cache ca-certificates iptables ip6tables
 WORKDIR /app
 COPY --from=gatus /gatus gatus
 COPY --from=tailscale /usr/local/bin/tailscale /usr/local/bin/tailscaled ./
