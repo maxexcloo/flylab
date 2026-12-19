@@ -43,18 +43,17 @@ def reconcile_secrets(app, deployment_path):
     if missing:
         raise ValueError(f"Unresolved secrets: {', '.join(missing)}")
     for name in desired:
-        value = values[name]
-        if value != value.strip() or len(value.encode()) > 64 * 1024:
-            raise ValueError(f"Secret {name} does not fit Fly's stdin limits")
+        if '"' in values[name]:
+            raise ValueError(f"Secret {name} contains a double quote")
 
     current = {secret["name"] for secret in fly_json("secrets", "list", "--app", app)}
-    for name in desired:
-        subprocess.run(
-            ["flyctl", "secrets", "set", f"{name}=-", "--app", app, "--stage"],
-            check=True,
-            input=values[name],
-            text=True,
-        )
+    # Triple quotes keep hashes, spaces and newlines intact in flyctl's parser.
+    subprocess.run(
+        ["flyctl", "secrets", "import", "--app", app, "--stage"],
+        check=True,
+        input="".join(f'{name}="""{values[name]}"""\n' for name in desired),
+        text=True,
+    )
     stale = sorted(current - set(desired))
     if stale:
         subprocess.run(
