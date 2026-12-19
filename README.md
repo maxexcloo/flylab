@@ -1,7 +1,8 @@
 # Flylab
 
-Fly.io services for my homelab. [Gatus](gatus/README.md) provides external
-service and infrastructure monitoring derived from Homelab and Kubelab.
+External monitoring for my homelab on Fly.io at
+[status.excloo.com](https://status.excloo.com), running Gatus rendered from
+Homelab and Kubelab.
 
 ## Credentials
 
@@ -9,10 +10,15 @@ Set `OP_SERVICE_ACCOUNT_TOKEN` in GitHub Actions with read-only access to the
 Flylab vault and the application vaults it needs. Keep the service account's
 recovery copy in `Homelab/Connect Token: fly`.
 
+Homelab and Kubelab trigger deployments with the `FLYLAB_DISPATCH_TOKEN`
+Actions secret, a fine-grained token with Actions write access to
+`maxexcloo/flylab`. Update both repositories when rotating it.
+
 ## Deployment
 
-Pushes to `main` deploy through the [deployment workflow](.github/workflows/deploy.yaml),
-which removes Fly secrets not declared in the rendered `fnox.toml`.
+Pushes to `main` and dispatches from Homelab or Kubelab deploy through
+[deploy.yaml](.github/workflows/deploy.yaml), which removes Fly secrets not
+declared in the rendered `fnox.toml`.
 
 Run the workflow manually without revision inputs after rotating a secret to
 force deployment, even when the rendered configuration is unchanged.
@@ -28,8 +34,15 @@ mise run check
 mise run render
 ```
 
-Rendering prints its output directory. Set `FLYLAB_RENDER_DIRECTORY` to an
-unused path to choose where the task creates it.
+Rendering fetches public Homelab and Kubelab `main` branches and prints its
+output directory. Override the source revisions, local checkouts or an unused
+output path with environment variables:
+
+```shell
+HOMELAB_REVISION=<full-commit-sha> KUBELAB_REVISION=<full-commit-sha> mise run render
+HOMELAB_DIRECTORY=../homelab KUBELAB_DIRECTORY=../kubelab mise run render
+FLYLAB_RENDER_DIRECTORY=/tmp/flylab-render mise run render
+```
 
 ## Licence
 
