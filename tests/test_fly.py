@@ -15,6 +15,27 @@ SPEC.loader.exec_module(fly)
 
 
 class DeploymentTests(unittest.TestCase):
+    def test_import_secrets_in_one_call(self):
+        with tempfile.TemporaryDirectory() as directory:
+            deployment = Path(directory)
+            (deployment / "fnox.toml").write_text('[secrets]\nB = "b"\nA = "a"\n')
+            outputs = [
+                json.dumps({"secrets": {"A": "one#two", "B": "three"}}),
+                json.dumps([{"name": "A"}]),
+            ]
+            with (
+                patch.dict(os.environ, GITHUB_ACTIONS="true"),
+                patch.object(fly.subprocess, "check_output", side_effect=outputs),
+                patch.object(fly.subprocess, "run") as run,
+            ):
+                fly.reconcile_secrets("app", deployment)
+        run.assert_called_once_with(
+            ["flyctl", "secrets", "import", "--app", "app", "--stage"],
+            check=True,
+            input='A="""one#two"""\nB="""three"""\n',
+            text=True,
+        )
+
     def test_only_skip_healthy_matching_deployments(self):
         with tempfile.TemporaryDirectory() as directory:
             deployment = Path(directory)
