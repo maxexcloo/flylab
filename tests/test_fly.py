@@ -1,5 +1,4 @@
 import contextlib
-import copy
 import importlib.util
 import io
 import json
@@ -28,8 +27,7 @@ class DeploymentTests(unittest.TestCase):
                 "checks": [{"status": "passing"}],
                 "config": {"env": {"FLYLAB_RENDER_DIGEST": digest}},
             }
-            failing = copy.deepcopy(healthy)
-            failing["checks"] = [{"status": "critical"}]
+            failing = healthy | {"checks": [{"status": "critical"}]}
             cases = [
                 ("healthy", [healthy], "true", False),
                 ("all healthy", [healthy, healthy], "true", False),
