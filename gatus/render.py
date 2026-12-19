@@ -20,6 +20,82 @@ CLOUDFLARE_ACCESS_HEADERS = {
 }
 
 
+@contextmanager
+def source_repository(name):
+    local_repository = os.environ.get(f"{name.upper()}_DIRECTORY")
+    revision = os.environ.get(f"{name.upper()}_REVISION", "")
+    if local_repository and revision:
+        raise ValueError(f"Choose {name.upper()}_DIRECTORY or {name.upper()}_REVISION")
+    if local_repository:
+        repository = Path(local_repository).resolve()
+        head = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=repository, text=True
+        ).strip()
+        print(f"Reading {name} {head} (local checkout)")
+        yield repository
+        return
+    with tempfile.TemporaryDirectory(prefix=f"gatus-{name}-") as directory:
+        repository = Path(directory)
+        subprocess.run(["git", "init", "--quiet", directory], check=True)
+        subprocess.run(
+            [
+                "git",
+                "fetch",
+                "--depth=1",
+                "--quiet",
+                f"https://github.com/maxexcloo/{name}.git",
+                revision or "main",
+            ],
+            cwd=repository,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "checkout", "--detach", "--quiet", "FETCH_HEAD"],
+            cwd=repository,
+            check=True,
+        )
+        head = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=repository, text=True
+        ).strip()
+        print(f"Reading {name} {head}")
+        yield repository
+
+
+def monitoring_credentials(inventory):
+    headers = {}
+    secrets = {}
+    for entry in inventory:
+        entry_headers = dict(entry["headers"])
+        if entry.get("cloudflareAccess"):
+            entry_headers.update(CLOUDFLARE_ACCESS_HEADERS)
+        for header, reference in entry_headers.items():
+            name = (
+                "GATUS_HEADER_"
+                + hashlib.sha256(reference.encode()).hexdigest()[:16].upper()
+            )
+            value = "${" + name + "}"
+            endpoint_headers = headers.setdefault(entry["monitor"], {})
+            if endpoint_headers.get(header.lower(), value) != value:
+                raise ValueError(f"Conflicting monitoring header: {entry['monitor']}")
+            endpoint_headers[header.lower()] = value
+            secrets[name] = reference
+    return headers, secrets
+
+
+def machine_service_inventory(machines, services):
+    return [
+        {
+            **service.get("probe", {}),
+            "alerts": machines[service["machine"]]["monitoring"]
+            and service["monitoring"],
+            "group": service.get("group") or "Infrastructure",
+            "monitor": service["url"],
+            "name": service.get("monitoring_name", service["name"]),
+        }
+        for service in services.values()
+    ]
+
+
 def endpoints(inventory):
     by_url = {}
     for entry in inventory:
@@ -34,7 +110,9 @@ def endpoints(inventory):
             "group": group,
             "name": name,
             "url": url,
-            "alerts": [] if entry.get("alerts") == "false" else [{"type": "email"}],
+            "alerts": []
+            if entry.get("alerts") in (False, "false")
+            else [{"type": "email"}],
             "conditions": conditions,
         }
         if url in by_url and by_url[url] != probe:
@@ -60,17 +138,18 @@ def infrastructure_endpoints(machines):
     for machine in machines.values():
         if machine["type"] is None:
             continue
-        targets = {}
+        targets = []
         if machine["tailscale"]:
-            targets["Internal"] = machine["fqdn"]
+            targets.append((machine["location"], machine["fqdn"]))
         if machine["public_fqdn"]:
-            targets["External"] = machine["public_fqdn"]
-        for scope, target in targets.items():
+            targets.append(
+                (f"{machine['location']} (External)", machine["public_fqdn"])
+            )
+        for name, target in targets:
             probes.append(
                 {
                     "group": "Servers",
-                    "name": machine["location"]
-                    + (" (External)" if scope == "External" else ""),
+                    "name": name,
                     "url": f"icmp://{target}",
                     "alerts": [{"type": "email"}] if machine["monitoring"] else [],
                     "conditions": ["[CONNECTED] == true", "[RESPONSE_TIME] < 10000"],
@@ -79,44 +158,6 @@ def infrastructure_endpoints(machines):
     if not probes:
         raise ValueError("Expected a non-empty Homelab infrastructure inventory")
     return sorted(probes, key=lambda probe: probe["name"].casefold())
-
-
-def machine_service_inventory(machines, services):
-    return [
-        {
-            **service.get("probe", {}),
-            "alerts": (
-                "true"
-                if machines[service["machine"]]["monitoring"] and service["monitoring"]
-                else "false"
-            ),
-            "group": service.get("group") or "Infrastructure",
-            "monitor": service["url"],
-            "name": service.get("monitoring_name", service["name"]),
-        }
-        for service in services.values()
-    ]
-
-
-def monitoring_credentials(inventory):
-    headers = {}
-    secrets = {}
-    for entry in inventory:
-        entry_headers = dict(entry["headers"])
-        if entry.get("cloudflareAccess"):
-            entry_headers.update(CLOUDFLARE_ACCESS_HEADERS)
-        for header, reference in entry_headers.items():
-            name = (
-                "GATUS_HEADER_"
-                + hashlib.sha256(reference.encode()).hexdigest()[:16].upper()
-            )
-            value = "${" + name + "}"
-            endpoint_headers = headers.setdefault(entry["monitor"], {})
-            if endpoint_headers.get(header.lower(), value) != value:
-                raise ValueError(f"Conflicting monitoring header: {entry['monitor']}")
-            endpoint_headers[header.lower()] = value
-            secrets[name] = reference
-    return headers, secrets
 
 
 def provider_endpoints(providers):
@@ -158,6 +199,16 @@ def provider_endpoints(providers):
     return sorted(probes, key=lambda probe: probe["name"].casefold())
 
 
+def write_fnox_secrets(path, secrets):
+    with path.open("a") as file:
+        for name, reference in sorted(secrets.items()):
+            file.write(
+                f"\n[secrets.{name}]\n"
+                'provider = "flylab"\n'
+                f"value = {json.dumps(reference)}\n"
+            )
+
+
 def render(kubelab, homelab, output):
     inventory = json.loads(
         subprocess.check_output(
@@ -186,7 +237,7 @@ def render(kubelab, homelab, output):
     gatus = homelab_inventory["providers"]["gatus"]
     inventory.append(
         {
-            "alerts": "true" if gatus["monitoring"] else "false",
+            "alerts": gatus["monitoring"],
             "group": gatus["group"],
             "monitor": gatus["url"],
             "name": gatus["name"],
@@ -214,55 +265,6 @@ def render(kubelab, homelab, output):
         f"Rendered {len(probes)} service, {len(infrastructure)} infrastructure "
         f"and {len(providers)} provider probes"
     )
-
-
-@contextmanager
-def source_repository(name):
-    local_repository = os.environ.get(f"{name.upper()}_DIRECTORY")
-    revision = os.environ.get(f"{name.upper()}_REVISION", "")
-    if local_repository and revision:
-        raise ValueError(f"Choose {name.upper()}_DIRECTORY or {name.upper()}_REVISION")
-    with tempfile.TemporaryDirectory(prefix=f"gatus-{name}-") as directory:
-        repository = (
-            Path(local_repository).resolve() if local_repository else Path(directory)
-        )
-        if not local_repository:
-            subprocess.run(["git", "init", "--quiet", directory], check=True)
-            subprocess.run(
-                [
-                    "git",
-                    "fetch",
-                    "--depth=1",
-                    "--quiet",
-                    f"https://github.com/maxexcloo/{name}.git",
-                    revision or "main",
-                ],
-                cwd=repository,
-                check=True,
-            )
-            subprocess.run(
-                ["git", "checkout", "--detach", "--quiet", "FETCH_HEAD"],
-                cwd=repository,
-                check=True,
-            )
-        resolved_revision = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=repository, text=True
-        ).strip()
-        print(
-            f"Reading {name} {resolved_revision}"
-            + (" (local checkout)" if local_repository else "")
-        )
-        yield repository
-
-
-def write_fnox_secrets(path, secrets):
-    with path.open("a") as file:
-        for name, reference in sorted(secrets.items()):
-            file.write(
-                f"\n[secrets.{name}]\n"
-                'provider = "flylab"\n'
-                f"value = {json.dumps(reference)}\n"
-            )
 
 
 def main():
