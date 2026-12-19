@@ -93,6 +93,8 @@ def machine_service_inventory(machines, services):
             "name": service.get("monitoring_name", service["name"]),
         }
         for service in services.values()
+        # Home Assistant answers 200 on add-on paths even when the add-on is down.
+        if service["monitoring"] or not service.get("path", "").startswith("/app/")
     ]
 
 
