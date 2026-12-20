@@ -142,17 +142,19 @@ def infrastructure_endpoints(machines):
             continue
         targets = []
         if machine["tailscale"]:
-            targets.append((machine["location"], machine["fqdn"]))
+            # Probing every 60s lands on WireGuard's 180s key expiry and drops replies.
+            targets.append((machine["location"], machine["fqdn"], "30s"))
         if machine["public_fqdn"]:
             targets.append(
-                (f"{machine['location']} (External)", machine["public_fqdn"])
+                (f"{machine['location']} (External)", machine["public_fqdn"], "60s")
             )
-        for name, target in targets:
+        for name, target, interval in targets:
             probes.append(
                 {
                     "group": "Servers",
                     "name": name,
                     "url": f"icmp://{target}",
+                    "interval": interval,
                     "alerts": [{"type": "email"}] if machine["monitoring"] else [],
                     "conditions": ["[CONNECTED] == true", "[RESPONSE_TIME] < 10000"],
                 }
