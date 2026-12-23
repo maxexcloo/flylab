@@ -1,5 +1,5 @@
 app = "excloo-gatus"
-primary_region = "syd"
+primary_region = "sin"
 
 [http_service]
 auto_stop_machines = "off"
