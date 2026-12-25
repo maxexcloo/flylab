@@ -8,7 +8,7 @@ Homelab and Kubelab.
 
 Set `OP_SERVICE_ACCOUNT_TOKEN` in GitHub Actions with read-only access to the
 Flylab vault and the application vaults it needs. Keep the service account's
-recovery copy in `Homelab/Connect Token: fly`.
+recovery copy in `Homelab/Service Account: flylab`.
 
 Homelab and Kubelab trigger deployments with the `FLYLAB_DISPATCH_TOKEN`
 Actions secret, a fine-grained token with Actions write access to
