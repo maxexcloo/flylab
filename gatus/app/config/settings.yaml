@@ -11,6 +11,15 @@ alerting:
       failure-threshold: 10
       send-on-resolved: true
       success-threshold: 10
+  pushover:
+    application-token: ${PUSHOVER_APPLICATION_TOKEN}
+    resolved-priority: -1
+    user-key: ${PUSHOVER_USER_KEY}
+    default-alert:
+      description: Gatus Check Failed
+      failure-threshold: 10
+      send-on-resolved: true
+      success-threshold: 10
 storage:
   path: /data/gatus.db
   type: sqlite
