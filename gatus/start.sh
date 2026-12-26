@@ -24,8 +24,15 @@ mkdir -p /data/tailscale
 # Keep Tailscale state on the Fly volume so a Tailnet Lock signature survives deploys.
 env -u TAILSCALE_OAUTH_CLIENT_SECRET tailscaled --socket=/var/run/tailscale/tailscaled.sock --statedir=/data/tailscale &
 tailscaled_pid=$!
-timeout 15 sh -c 'until [ -S /var/run/tailscale/tailscaled.sock ]; do sleep 0.1; done'
-state=$(tailscale status --json --peers=false)
+# NoState is transient while saved state loads and must not trigger a new login.
+# shellcheck disable=SC2016
+state=$(timeout 15 sh -c '
+  until state=$(tailscale status --json --peers=false 2>/dev/null) &&
+    { [ ! -e /data/tailscale/tailscaled.state ] || ! printf "%s" "$state" | grep -Eq "\"BackendState\"[[:space:]]*:[[:space:]]*\"NoState\""; }; do
+    sleep 0.1
+  done
+  printf "%s" "$state"
+')
 if printf '%s' "$state" | grep -Eq '"BackendState"[[:space:]]*:[[:space:]]*"(NeedsLogin|NoState)"'; then
   # OAuth client keys register ephemeral devices unless told otherwise.
   printf '%s' "${TAILSCALE_OAUTH_CLIENT_SECRET}?ephemeral=false&preauthorized=true" |
