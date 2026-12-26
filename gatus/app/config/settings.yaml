@@ -1,16 +1,4 @@
 alerting:
-  email:
-    from: excloo-gatus@excloo.dev
-    host: smtp.resend.com
-    password: ${RESEND_API_KEY}
-    port: 465
-    to: max@excloo.com
-    username: resend
-    default-alert:
-      description: Gatus Check Failed
-      failure-threshold: 10
-      send-on-resolved: true
-      success-threshold: 10
   pushover:
     application-token: ${PUSHOVER_APPLICATION_TOKEN}
     resolved-priority: -1
