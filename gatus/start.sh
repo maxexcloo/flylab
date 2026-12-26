@@ -40,6 +40,13 @@ while read -r machine hostname; do
   }
   printf '%s %s\n' "$address" "$hostname"
 done < /app/tailnet-hosts >> /etc/hosts
+# Email stands in when either Pushover credential is empty.
+if [ -n "${PUSHOVER_APPLICATION_TOKEN:-}" ] && [ -n "${PUSHOVER_USER_KEY:-}" ]; then
+  export GATUS_ALERT_TYPE=pushover
+else
+  export GATUS_ALERT_TYPE=email
+fi
+echo "Sending alerts by $GATUS_ALERT_TYPE"
 gatus &
 gatus_pid=$!
 # Gatus's /health stays green without a tailnet, and PID 1 leaves crashed children as zombies.
