@@ -82,6 +82,10 @@ def monitoring_credentials(inventory):
     return headers, secrets
 
 
+def alerts(enabled=True):
+    return [{"type": "email"}, {"type": "pushover"}] if enabled else []
+
+
 def machine_service_inventory(machines, services):
     return [
         {
@@ -112,9 +116,7 @@ def endpoints(inventory):
             "group": group,
             "name": name,
             "url": url,
-            "alerts": []
-            if entry.get("alerts") in (False, "false")
-            else [{"type": "email"}],
+            "alerts": alerts(entry.get("alerts") not in (False, "false")),
             "conditions": conditions,
         }
         if url in by_url and by_url[url] != probe:
@@ -155,7 +157,7 @@ def infrastructure_endpoints(machines):
                     "name": name,
                     "url": f"icmp://{target}",
                     "interval": interval,
-                    "alerts": [{"type": "email"}] if machine["monitoring"] else [],
+                    "alerts": alerts(machine["monitoring"]),
                     "conditions": ["[CONNECTED] == true", "[RESPONSE_TIME] < 10000"],
                 }
             )
@@ -173,7 +175,7 @@ def provider_endpoints(providers):
                     "group": "Providers",
                     "name": provider["name"],
                     "url": provider["url"],
-                    "alerts": [{"type": "email"}],
+                    "alerts": alerts(),
                     # Provider consoles may ask for sign-in; any answer means they are up.
                     "conditions": [
                         "[STATUS] == any(200, 401, 403, 429)",
@@ -192,7 +194,7 @@ def provider_endpoints(providers):
                         "query-name": resolver["query-name"],
                         "query-type": resolver["query-type"],
                     },
-                    "alerts": [{"type": "email"}],
+                    "alerts": alerts(),
                     "conditions": [
                         "[CONNECTED] == true",
                         "[DNS_RCODE] == NOERROR",
