@@ -23,37 +23,20 @@ CLOUDFLARE_ACCESS_HEADERS = {
 @contextmanager
 def source_repository(name):
     local_repository = os.environ.get(f"{name.upper()}_DIRECTORY")
-    revision = os.environ.get(f"{name.upper()}_REVISION", "")
-    if local_repository and revision:
-        raise ValueError(f"Choose {name.upper()}_DIRECTORY or {name.upper()}_REVISION")
-    if local_repository:
-        repository = Path(local_repository).resolve()
-        head = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=repository, text=True
-        ).strip()
-        print(f"Reading {name} {head} (local checkout)")
-        yield repository
-        return
     with tempfile.TemporaryDirectory(prefix=f"gatus-{name}-") as directory:
-        repository = Path(directory)
-        subprocess.run(["git", "init", "--quiet", directory], check=True)
-        subprocess.run(
-            [
-                "git",
-                "fetch",
-                "--depth=1",
-                "--quiet",
-                f"https://github.com/maxexcloo/{name}.git",
-                revision or "main",
-            ],
-            cwd=repository,
-            check=True,
-        )
-        subprocess.run(
-            ["git", "checkout", "--detach", "--quiet", "FETCH_HEAD"],
-            cwd=repository,
-            check=True,
-        )
+        repository = Path(local_repository or directory).resolve()
+        if not local_repository:
+            subprocess.run(
+                [
+                    "git",
+                    "clone",
+                    "--depth=1",
+                    "--quiet",
+                    f"https://github.com/maxexcloo/{name}.git",
+                    directory,
+                ],
+                check=True,
+            )
         head = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=repository, text=True
         ).strip()
