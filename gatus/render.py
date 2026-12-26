@@ -83,7 +83,7 @@ def monitoring_credentials(inventory):
 
 
 def alerts(enabled=True):
-    return [{"type": "email"}, {"type": "pushover"}] if enabled else []
+    return [{"type": "pushover"}] if enabled else []
 
 
 def machine_service_inventory(machines, services):
