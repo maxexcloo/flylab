@@ -25,12 +25,13 @@ mkdir -p /data/tailscale
 env -u TAILSCALE_OAUTH_CLIENT_SECRET tailscaled --socket=/var/run/tailscale/tailscaled.sock --statedir=/data/tailscale &
 tailscaled_pid=$!
 timeout 15 sh -c 'until [ -S /var/run/tailscale/tailscaled.sock ]; do sleep 0.1; done'
-if [ -f /data/tailscale/tailscaled.state ]; then
-  tailscale up --accept-dns=false --accept-routes=false --advertise-tags=tag:monitoring --hostname=gatus --netfilter-mode=off --timeout=60s
-else
+state=$(tailscale status --json --peers=false)
+if printf '%s' "$state" | grep -Eq '"BackendState"[[:space:]]*:[[:space:]]*"(NeedsLogin|NoState)"'; then
   # OAuth client keys register ephemeral devices unless told otherwise.
   printf '%s' "${TAILSCALE_OAUTH_CLIENT_SECRET}?ephemeral=false&preauthorized=true" |
     tailscale up --accept-dns=false --accept-routes=false --advertise-tags=tag:monitoring --auth-key=file:/dev/stdin --hostname=gatus --netfilter-mode=off --timeout=60s
+else
+  tailscale up --accept-dns=false --accept-routes=false --advertise-tags=tag:monitoring --hostname=gatus --netfilter-mode=off --timeout=60s
 fi
 unset TAILSCALE_OAUTH_CLIENT_SECRET
 # Keep the service hostname for TLS while reaching its device over the tailnet.
