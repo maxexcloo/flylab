@@ -39,7 +39,7 @@ jobs:
         uses: maxexcloo/dotfiles/.github/actions/mise@main
         with:
           project-tools: true
-          tools: 1password-cli arbitre fnox jq node npm:renovate oxfmt python ruff shellcheck uv yq
+          tools: 1password-cli arbitre fnox jq node oxfmt python ruff shellcheck uv yq
       - name: Run Checks
         run: mise run check
       - name: Render
