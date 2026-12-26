@@ -18,9 +18,12 @@ class DeploymentTests(unittest.TestCase):
     def test_import_secrets_in_one_call(self):
         with tempfile.TemporaryDirectory() as directory:
             deployment = Path(directory)
-            (deployment / "fnox.toml").write_text('[secrets]\nB = "b"\nA = "a"\n')
+            (deployment / "fnox.toml").write_text(
+                '[secrets]\nB = { value = "b" }\nA = { value = "a" }\n'
+                'C = { value = "c", if_missing = "ignore" }\n'
+            )
             outputs = [
-                json.dumps({"secrets": {"A": "one#two", "B": "three"}}),
+                json.dumps({"secrets": {"A": "one#two", "B": "three", "C": ""}}),
                 json.dumps([{"name": "A"}]),
             ]
             with (

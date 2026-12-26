@@ -24,7 +24,8 @@ def reconcile_secrets(app, deployment_path):
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise RuntimeError("Resolve 1Password references only in GitHub Actions")
     config_path = deployment_path / "fnox.toml"
-    desired = sorted(tomllib.loads(config_path.read_text())["secrets"])
+    secrets = tomllib.loads(config_path.read_text())["secrets"]
+    desired = sorted(secrets)
     values = json.loads(
         subprocess.check_output(
             [
@@ -39,9 +40,14 @@ def reconcile_secrets(app, deployment_path):
             text=True,
         )
     )["secrets"]
-    missing = [name for name in desired if not values.get(name)]
+    missing = [
+        name
+        for name in desired
+        if not values.get(name) and secrets[name].get("if_missing") != "ignore"
+    ]
     if missing:
         raise ValueError(f"Unresolved secrets: {', '.join(missing)}")
+    desired = [name for name in desired if values.get(name)]
     for name in desired:
         if '"' in values[name]:
             raise ValueError(f"Secret {name} contains a double quote")

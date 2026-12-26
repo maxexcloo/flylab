@@ -14,6 +14,9 @@ Homelab and Kubelab trigger deployments with the `FLYLAB_DISPATCH_TOKEN`
 Actions secret, a fine-grained token with Actions write access to
 `maxexcloo/flylab`. Update both repositories when rotating it.
 
+Gatus alerts through Pushover, or by Resend email when either field of
+`Flylab/Pushover` is empty. Run the Deploy workflow after changing them.
+
 ## Deployment
 
 Pushes to `main` and dispatches from Homelab or Kubelab deploy through
