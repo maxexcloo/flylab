@@ -9,14 +9,9 @@ on:
       - "**.md"
   workflow_dispatch:
     inputs:
-      homelab_revision:
-        description: Homelab Commit SHA (Defaults To Current Main)
-        required: false
-        type: string
-      kubelab_revision:
-        description: Kubelab Commit SHA (Defaults To Current Main)
-        required: false
-        type: string
+      force:
+        description: Deploy Even When The Rendered Configuration Is Unchanged
+        type: boolean
 
 permissions:
   contents: read
@@ -44,12 +39,9 @@ jobs:
         run: mise run check
       - name: Render
         run: mise run render
-        env:
-          HOMELAB_REVISION: ${{ inputs.homelab_revision }}
-          KUBELAB_REVISION: ${{ inputs.kubelab_revision }}
       - if: github.event_name != 'pull_request'
         name: Deploy
         run: fnox exec -- python .github/scripts/fly.py
         env:
-          FLYLAB_SKIP_UNCHANGED: ${{ github.event_name == 'workflow_dispatch' && (inputs.homelab_revision || inputs.kubelab_revision) != '' }}
+          FLYLAB_SKIP_UNCHANGED: ${{ github.event_name == 'workflow_dispatch' && !inputs.force }}
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
