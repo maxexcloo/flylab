@@ -28,7 +28,8 @@ timeout 15 sh -c 'until [ -S /var/run/tailscale/tailscaled.sock ]; do sleep 0.1;
 if [ -f /data/tailscale/tailscaled.state ]; then
   tailscale up --accept-dns=false --accept-routes=false --advertise-tags=tag:monitoring --hostname=gatus --netfilter-mode=off --timeout=60s
 else
-  printf '%s' "${TAILSCALE_OAUTH_CLIENT_SECRET}?preauthorized=true" |
+  # OAuth client keys register ephemeral devices unless told otherwise.
+  printf '%s' "${TAILSCALE_OAUTH_CLIENT_SECRET}?ephemeral=false&preauthorized=true" |
     tailscale up --accept-dns=false --accept-routes=false --advertise-tags=tag:monitoring --auth-key=file:/dev/stdin --hostname=gatus --netfilter-mode=off --timeout=60s
 fi
 unset TAILSCALE_OAUTH_CLIENT_SECRET
